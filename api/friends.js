@@ -5,11 +5,30 @@ const NOTIFICATION_TTL = 60 * 60 * 24 * 90;
 const DEFAULT_SETTINGS = { friendRequests: true, friendAccepted: true };
 
 function allowedOrigins() {
-  return [
-    process.env.PINKORI_WEB_CLIENT_ORIGIN || "https://pinkori.vercel.app",
-    process.env.PINKORI_MOBILE_CLIENT_ORIGIN || "https://pinkori-mobile-client.vercel.app",
-    process.env.PINKORI_STUDIO_ORIGIN || "https://pinkoristudio.vercel.app"
-  ].filter(Boolean);
+  // Keep the canonical PINKORI clients allowed even when an environment
+  // variable is set to an additional/custom domain instead of the default.
+  const configured = [
+    process.env.PINKORI_WEB_CLIENT_ORIGIN,
+    process.env.PINKORI_MOBILE_CLIENT_ORIGIN,
+    process.env.PINKORI_STUDIO_ORIGIN
+  ].filter(Boolean).flatMap(value => value.split(","));
+
+  const candidates = [
+    "https://pinkori.vercel.app",
+    "https://pinkori-mobile-client.vercel.app",
+    "https://pinkoristudio.vercel.app",
+    ...configured
+  ];
+
+  return [...new Set(candidates.map(value => {
+    try {
+      const url = new URL(value.trim());
+      if (url.protocol !== "https:" && url.protocol !== "http:") return "";
+      return url.origin;
+    } catch {
+      return "";
+    }
+  }).filter(Boolean))];
 }
 
 async function getAccount(discordId) {
