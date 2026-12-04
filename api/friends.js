@@ -137,7 +137,9 @@ module.exports = async function handler(req, res) {
         return json(res, 409, { error: "You are already friends." });
       }
       if (await redis(["GET", `pinkori:friendrequest:${targetId}:${myId}`])) {
-        return json(res, 409, { error: "Friend request already sent." });
+        // Repeating the same request is an idempotent success, not a failure.
+        // The client can keep the button in Pending state instead of showing HTTP 409.
+        return json(res, 200, { sent: true, alreadyPending: true });
       }
       if (await redis(["GET", `pinkori:friendrequest:${myId}:${targetId}`])) {
         return json(res, 409, { error: "This user has already sent you a friend request. Check notifications." });
