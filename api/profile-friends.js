@@ -32,7 +32,7 @@ function publicAccount(account) {
     discordId: String(account.discordId || ""),
     username: account.username || account.discordUsername || "username",
     displayName: account.displayName || account.globalName || account.username || account.discordUsername || "User",
-    avatar: account.avatar || null
+    avatar: account.avatarUrl || account.avatarURL || account.avatar_url || account.avatar || account.avatarHash || account.avatar_hash || null
   };
 }
 
