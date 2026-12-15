@@ -30,7 +30,7 @@ async function getAccount(discordId) {
 function publicAccount(account) {
   return {
     discordId: String(account.discordId || ""),
-    username: account.username || account.discordUsername || "username",
+    username: account.discordUsername || account.username || "username",
     displayName: account.displayName || account.globalName || account.username || account.discordUsername || "User",
     avatar: account.avatarUrl || account.avatarURL || account.avatar_url || account.avatar || account.avatarHash || account.avatar_hash || null
   };
