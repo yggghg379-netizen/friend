@@ -63,7 +63,7 @@ module.exports = async function handler(req, res) {
     const friends = [];
     for (const rawId of ids) {
       const id = String(rawId || "").trim();
-      if (!/^\\d{17,20}$/.test(id)) continue;
+      if (!/^\d{17,20}$/.test(id)) continue;
       const account = await getAccount(id);
       if (!account || String(account.discordId || "") !== id) continue;
       friends.push(publicAccount(account, id));
