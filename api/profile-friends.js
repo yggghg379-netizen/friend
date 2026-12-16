@@ -27,12 +27,13 @@ async function getAccount(discordId) {
   return raw ? JSON.parse(raw) : null;
 }
 
-function publicAccount(account) {
+function publicAccount(account, discordId) {
   return {
-    discordId: String(account.discordId || ""),
+    discordId,
     username: account.discordUsername || account.username || "username",
     displayName: account.displayName || account.globalName || account.username || account.discordUsername || "User",
-    avatar: account.avatarUrl || account.avatarURL || account.avatar_url || account.avatar || account.avatarHash || account.avatar_hash || null
+    avatar: account.avatarUrl || account.avatarURL || account.avatar_url || account.avatar || account.avatarHash || account.avatar_hash || null,
+    status: "accepted"
   };
 }
 
@@ -60,9 +61,12 @@ module.exports = async function handler(req, res) {
   try {
     const ids = await redis(["SMEMBERS", `pinkori:friends:${discordId}`]) || [];
     const friends = [];
-    for (const id of ids) {
-      const account = await getAccount(String(id));
-      if (account) friends.push(publicAccount(account));
+    for (const rawId of ids) {
+      const id = String(rawId || "").trim();
+      if (!/^\\d{17,20}$/.test(id)) continue;
+      const account = await getAccount(id);
+      if (!account || String(account.discordId || "") !== id) continue;
+      friends.push(publicAccount(account, id));
     }
     return json(res, 200, { friends, count: friends.length });
   } catch (error) {
