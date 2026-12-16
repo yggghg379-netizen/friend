@@ -27,12 +27,45 @@ async function getAccount(discordId) {
   return raw ? JSON.parse(raw) : null;
 }
 
-function publicAccount(account, discordId) {
+async function getProfile(discordId) {
+  const raw = await redis(["GET", `pinkori:profile:${discordId}`]);
+  if (!raw) return {};
+  try {
+    const value = JSON.parse(raw);
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch {
+    return {};
+  }
+}
+
+function firstString(values) {
+  for (const value of values) {
+    if (typeof value === "string" && value.trim()) return value.trim();
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      const nested = value.url || value.avatarUrl || value.avatarURL || value.src || value.hash;
+      if (typeof nested === "string" && nested.trim()) return nested.trim();
+    }
+  }
+  return "";
+}
+
+function publicAccount(account, discordId, profile) {
+  const avatar = firstString([
+    profile.avatarUrl, profile.avatarURL, profile.avatar_url,
+    profile.profileAvatar, profile.profile_avatar, profile.avatar,
+    account.avatarUrl, account.avatarURL, account.avatar_url,
+    account.avatar, account.avatarHash, account.avatar_hash
+  ]);
   return {
+    id: discordId,
     discordId,
-    username: account.discordUsername || account.username || "username",
-    displayName: account.displayName || account.globalName || account.username || account.discordUsername || "User",
-    avatar: account.avatarUrl || account.avatarURL || account.avatar_url || account.avatar || account.avatarHash || account.avatar_hash || null,
+    username: profile.profileUsername || profile.profile_username ||
+      account.discordUsername || account.username || "username",
+    displayName: profile.displayName || profile.display_name ||
+      account.displayName || account.globalName || account.username ||
+      account.discordUsername || "User",
+    avatar,
+    avatarUrl: avatar,
     status: "accepted"
   };
 }
@@ -66,7 +99,8 @@ module.exports = async function handler(req, res) {
       if (!/^\d{17,20}$/.test(id)) continue;
       const account = await getAccount(id);
       if (!account || String(account.discordId || "") !== id) continue;
-      friends.push(publicAccount(account, id));
+      const profile = await getProfile(id);
+      friends.push(publicAccount(account, id, profile));
     }
     return json(res, 200, { friends, count: friends.length });
   } catch (error) {
