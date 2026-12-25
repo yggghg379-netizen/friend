@@ -49,14 +49,14 @@ function firstString(values) {
   return "";
 }
 
-function publicAccount(account, discordId, profile) {
+async function publicAccount(account, discordId, profile) {
   const avatar = firstString([
     profile.avatarUrl, profile.avatarURL, profile.avatar_url,
     profile.profileAvatar, profile.profile_avatar, profile.avatar,
     account.avatarUrl, account.avatarURL, account.avatar_url,
     account.avatar, account.avatarHash, account.avatar_hash
   ]);
-  return {
+  const result = {
     id: discordId,
     discordId,
     username: profile.profileUsername || profile.profile_username ||
@@ -67,6 +67,24 @@ function publicAccount(account, discordId, profile) {
     avatar,
     avatarUrl: avatar,
     status: "accepted"
+  };
+  const banRaw = await redis(["GET", `pinkori:moderation:ban:${discordId}`]);
+  if (!banRaw) return result;
+  let ban;
+  try { ban = JSON.parse(banRaw); } catch { return result; }
+  if (ban && ban.expiresAt && Date.parse(ban.expiresAt) <= Date.now()) {
+    await redis(["DEL", `pinkori:moderation:ban:${discordId}`]);
+    return result;
+  }
+  if (!ban || (ban.duration !== "permanent" && ban.expiresAt)) return result;
+  return {
+    ...result,
+    username: "Account deleted",
+    displayName: "Account deleted",
+    avatar: null,
+    avatarUrl: null,
+    accountDeleted: true,
+    status: "account_deleted"
   };
 }
 
@@ -100,7 +118,7 @@ module.exports = async function handler(req, res) {
       const account = await getAccount(id);
       if (!account || String(account.discordId || "") !== id) continue;
       const profile = await getProfile(id);
-      friends.push(publicAccount(account, id, profile));
+      friends.push(await publicAccount(account, id, profile));
     }
     return json(res, 200, { friends, count: friends.length });
   } catch (error) {
