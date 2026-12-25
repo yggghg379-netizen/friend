@@ -49,7 +49,7 @@ function publicAccount(account) {
 async function publicAccountWithModeration(account) {
   const result = publicAccount(account);
   const discordId = String(account.discordId || "");
-  if (!/^\\d{17,20}$/.test(discordId)) return result;
+  if (!/^\d{17,20}$/.test(discordId)) return result;
   const key = `pinkori:moderation:ban:${discordId}`;
   const raw = await redis(["GET", key]);
   if (!raw) return result;
