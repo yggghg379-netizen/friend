@@ -46,6 +46,32 @@ function publicAccount(account) {
   };
 }
 
+async function publicAccountWithModeration(account) {
+  const result = publicAccount(account);
+  const discordId = String(account.discordId || "");
+  if (!/^\\d{17,20}$/.test(discordId)) return result;
+  const key = `pinkori:moderation:ban:${discordId}`;
+  const raw = await redis(["GET", key]);
+  if (!raw) return result;
+  let ban;
+  try { ban = JSON.parse(raw); } catch { return result; }
+  if (ban && ban.expiresAt && Date.parse(ban.expiresAt) <= Date.now()) {
+    await redis(["DEL", key]);
+    return result;
+  }
+  if (!ban || (ban.duration !== "permanent" && ban.expiresAt)) return result;
+  return {
+    ...result,
+    username: "Account deleted",
+    discordUsername: "Account deleted",
+    displayName: "Account deleted",
+    avatar: null,
+    avatarUrl: null,
+    accountDeleted: true,
+    status: "account_deleted"
+  };
+}
+
 async function getSettings(discordId) {
   const raw = await redis(["GET", `pinkori:notification-settings:${discordId}`]);
   if (!raw) return { ...DEFAULT_SETTINGS };
@@ -64,7 +90,7 @@ async function addNotification(recipientId, type, actor, message) {
     id: randomToken(12),
     type,
     message,
-    actor: actor ? publicAccount(actor) : null,
+    actor: actor ? await publicAccountWithModeration(actor) : null,
     createdAt: new Date().toISOString()
   };
   const key = `pinkori:notifications:${recipientId}`;
@@ -124,7 +150,7 @@ module.exports = async function handler(req, res) {
       if (!/^\d{17,20}$/.test(targetId)) return json(res, 400, { error: "Enter a valid Discord ID." });
       if (targetId === myId) return json(res, 200, { account: null, reason: "self" });
       const target = await getAccount(targetId);
-      return json(res, 200, { account: target ? publicAccount(target) : null });
+      return json(res, 200, { account: target ? await publicAccountWithModeration(target) : null });
     }
 
     if (action === "send") {
@@ -157,7 +183,7 @@ module.exports = async function handler(req, res) {
       const friends = [], requests = [];
       for (const id of friendIds) {
         const account = await getAccount(String(id));
-        if (account) friends.push(publicAccount(account));
+        if (account) friends.push(await publicAccountWithModeration(account));
       }
       for (const id of incomingIds) {
         const requestRaw = await redis(["GET", `pinkori:friendrequest:${myId}:${id}`]);
@@ -166,7 +192,7 @@ module.exports = async function handler(req, res) {
           continue;
         }
         const account = await getAccount(String(id));
-        if (account) requests.push({ ...publicAccount(account), createdAt: JSON.parse(requestRaw).createdAt });
+        if (account) requests.push({ ...await publicAccountWithModeration(account), createdAt: JSON.parse(requestRaw).createdAt });
       }
       const notifications = await getNotifications(myId);
       return json(res, 200, {
