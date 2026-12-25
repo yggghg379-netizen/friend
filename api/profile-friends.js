@@ -115,6 +115,11 @@ module.exports = async function handler(req, res) {
   }
 
   try {
+    const ownerAccount = await getAccount(discordId);
+    const ownerProfile = ownerAccount ? await getProfile(discordId) : {};
+    const publicOwner = ownerAccount && String(ownerAccount.discordId || "") === discordId
+      ? await publicAccount(ownerAccount, discordId, ownerProfile)
+      : null;
     const ids = await redis(["SMEMBERS", `pinkori:friends:${discordId}`]) || [];
     const friends = [];
     for (const rawId of ids) {
@@ -125,7 +130,12 @@ module.exports = async function handler(req, res) {
       const profile = await getProfile(id);
       friends.push(await publicAccount(account, id, profile));
     }
-    return json(res, 200, { friends, count: friends.length, accountDeleted: await isPermanentBanned(discordId) });
+    return json(res, 200, {
+      friends,
+      count: friends.length,
+      accountDeleted: Boolean(publicOwner && publicOwner.accountDeleted),
+      profile: publicOwner
+    });
   } catch (error) {
     console.error("PINKORI public profile friends error:", error);
     return json(res, 500, { error: "Could not load profile friends." });
