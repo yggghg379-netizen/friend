@@ -65,8 +65,8 @@ async function publicAccountWithModeration(account) {
     username: "Account deleted",
     discordUsername: "Account deleted",
     displayName: "Account deleted",
-    avatar: null,
-    avatarUrl: null,
+    avatar: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%23777'/%3E%3Ccircle cx='32' cy='23' r='11' fill='%23eee'/%3E%3Cpath d='M10 58c2-13 10-20 22-20s20 7 22 20' fill='%23eee'/%3E%3C/svg%3E",
+    avatarUrl: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%23777'/%3E%3Ccircle cx='32' cy='23' r='11' fill='%23eee'/%3E%3Cpath d='M10 58c2-13 10-20 22-20s20 7 22 20' fill='%23eee'/%3E%3C/svg%3E",
     accountDeleted: true,
     status: "account_deleted"
   };
