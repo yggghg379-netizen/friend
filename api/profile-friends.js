@@ -38,6 +38,19 @@ async function getProfile(discordId) {
   }
 }
 
+async function isPermanentBanned(discordId) {
+  const key = `pinkori:moderation:ban:${discordId}`;
+  const raw = await redis(["GET", key]);
+  if (!raw) return false;
+  let ban;
+  try { ban = JSON.parse(raw); } catch { return false; }
+  if (ban && ban.expiresAt && Date.parse(ban.expiresAt) <= Date.now()) {
+    await redis(["DEL", key]);
+    return false;
+  }
+  return !!ban && (ban.duration === "permanent" || !ban.expiresAt);
+}
+
 function firstString(values) {
   for (const value of values) {
     if (typeof value === "string" && value.trim()) return value.trim();
@@ -68,15 +81,7 @@ async function publicAccount(account, discordId, profile) {
     avatarUrl: avatar,
     status: "accepted"
   };
-  const banRaw = await redis(["GET", `pinkori:moderation:ban:${discordId}`]);
-  if (!banRaw) return result;
-  let ban;
-  try { ban = JSON.parse(banRaw); } catch { return result; }
-  if (ban && ban.expiresAt && Date.parse(ban.expiresAt) <= Date.now()) {
-    await redis(["DEL", `pinkori:moderation:ban:${discordId}`]);
-    return result;
-  }
-  if (!ban || (ban.duration !== "permanent" && ban.expiresAt)) return result;
+  if (!(await isPermanentBanned(discordId))) return result;
   return {
     ...result,
     username: "Account deleted",
@@ -120,7 +125,7 @@ module.exports = async function handler(req, res) {
       const profile = await getProfile(id);
       friends.push(await publicAccount(account, id, profile));
     }
-    return json(res, 200, { friends, count: friends.length });
+    return json(res, 200, { friends, count: friends.length, accountDeleted: await isPermanentBanned(discordId) });
   } catch (error) {
     console.error("PINKORI public profile friends error:", error);
     return json(res, 500, { error: "Could not load profile friends." });
